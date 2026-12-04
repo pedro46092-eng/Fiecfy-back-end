@@ -12,7 +12,7 @@ class MusicaController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Song::with('album');
+        $query = Song::with('album.artist');
 
         if ($request->filled('search')) {
             $query->where('title', 'like', '%' . $request->search . '%');
@@ -28,6 +28,15 @@ class MusicaController extends Controller
         if ($request->hasFile('audio')) {
             $path = $request->file('audio')->store('songs', 'public');
             $data['audio_url'] = Storage::url($path);
+        } elseif ($request->hasFile('arquivo')) {
+            $path = $request->file('arquivo')->store('songs', 'public');
+            $data['audio_url'] = Storage::url($path);
+        } elseif ($request->filled('audio_url')) {
+            $data['audio_url'] = $request->input('audio_url');
+        }
+
+        if ($request->filled('cover_url')) {
+            $data['cover_url'] = $request->input('cover_url');
         }
 
         $song = Song::create($data);
@@ -40,7 +49,7 @@ class MusicaController extends Controller
 
     public function show($id)
     {
-        $song = Song::with('album')->findOrFail($id);
+        $song = Song::with('album.artist')->findOrFail($id);
 
         return new SongResource($song);
     }
@@ -53,6 +62,15 @@ class MusicaController extends Controller
         if ($request->hasFile('audio')) {
             $path = $request->file('audio')->store('songs', 'public');
             $data['audio_url'] = Storage::url($path);
+        } elseif ($request->hasFile('arquivo')) {
+            $path = $request->file('arquivo')->store('songs', 'public');
+            $data['audio_url'] = Storage::url($path);
+        } elseif ($request->filled('audio_url')) {
+            $data['audio_url'] = $request->input('audio_url');
+        }
+
+        if ($request->filled('cover_url')) {
+            $data['cover_url'] = $request->input('cover_url');
         }
 
         $song->update($data);

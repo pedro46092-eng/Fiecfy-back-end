@@ -5,19 +5,23 @@ namespace App\Http\Controllers;
 use App\Models\Playlist;
 use Illuminate\Http\Request;
 
-class PlaylistController
+class PlaylistController extends Controller
 {
-    // Retorna APENAS as playlists do usuário logado (Pedro vê as dele, José vê as dele)
     public function index(Request $request)
     {
-        $playlists = Playlist::where('user_id', $request->user()->id)
-            ->with('songs')
-            ->get();
+        $query = Playlist::where('user_id', $request->user()->id)
+            ->with(['songs.album.artist'])
+            ->latest();
+
+        if ($request->filled('search')) {
+            $query->where('title', 'like', '%' . $request->search . '%');
+        }
+
+        $playlists = $query->paginate(50);
 
         return response()->json($playlists, 200);
     }
 
-    // Salva uma nova playlist vinculada automaticamente ao usuário logado
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -25,12 +29,13 @@ class PlaylistController
             'cover_url' => 'nullable|string',
         ]);
 
-        // O Mutator no Model Playlist vai padronizar o 'title' antes de salvar
         $playlist = Playlist::create([
             'title' => $data['title'],
             'user_id' => $request->user()->id,
             'cover_url' => $data['cover_url'] ?? null,
         ]);
+
+        $playlist->load('songs');
 
         return response()->json([
             'message' => 'Playlist criada com sucesso!',
@@ -38,22 +43,62 @@ class PlaylistController
         ], 201);
     }
 
-    // Exibe os detalhes de uma playlist específica do usuário logado
     public function show(Request $request, int|string $id)
     {
         $playlist = Playlist::where('user_id', $request->user()->id)
-            ->with('songs')
-            ->findOrFail($id);
+            ->with(['songs.album.artist'])
+            ->find($id);
+
+        if (!$playlist) {
+            return response()->json([
+                'message' => 'Playlist não encontrada.'
+            ], 404);
+        }
 
         return response()->json($playlist, 200);
     }
 
-    // Exclusão Lógica (Soft Delete): preenche deleted_at
+    public function update(Request $request, int|string $id)
+    {
+        $data = $request->validate([
+            'title' => 'sometimes|required|string|max:255',
+            'cover_url' => 'nullable|string',
+        ]);
+
+        $playlist = Playlist::where('user_id', $request->user()->id)->find($id);
+
+        if (!$playlist) {
+            return response()->json([
+                'message' => 'Playlist não encontrada.'
+            ], 404);
+        }
+
+        $playlist->update($data);
+
+        return response()->json([
+            'message' => 'Playlist atualizada com sucesso!',
+            'data' => $playlist
+        ], 200);
+    }
+
     public function destroy(Request $request, int|string $id)
     {
-        $playlist = Playlist::where('user_id', $request->user()->id)
-            ->findOrFail($id);
+        $playlist = Playlist::find($id);
 
+        if (!$playlist) {
+            return response()->json([
+                'message' => "Playlist #{$id} não encontrada no banco de dados."
+            ], 404);
+        }
+
+        if ((int) $playlist->user_id !== (int) $request->user()->id) {
+            return response()->json([
+                'message' => 'Você não tem permissão para excluir esta playlist.'
+            ], 403);
+        }
+
+        // Remove vínculos com músicas antes de excluir
+        $playlist->songs()->detach();
         $playlist->delete();
 
         return response()->json([
@@ -61,12 +106,17 @@ class PlaylistController
         ], 200);
     }
 
-    // Restauração do Soft Delete: busca com withTrashed() e limpa deleted_at
     public function restore(Request $request, int|string $id)
     {
         $playlist = Playlist::withTrashed()
             ->where('user_id', $request->user()->id)
-            ->findOrFail($id);
+            ->find($id);
+
+        if (!$playlist) {
+            return response()->json([
+                'message' => 'Playlist não encontrada na lixeira.'
+            ], 404);
+        }
 
         $playlist->restore();
 
@@ -76,29 +126,39 @@ class PlaylistController
         ], 200);
     }
 
-    // Anexa uma música à playlist do usuário logado
     public function addSong(Request $request, int|string $id)
     {
-        $request->validate([
+        $songId = $request->input('song_id') ?? $request->input('musica_id');
+
+        $request->merge(['song_id' => $songId])->validate([
             'song_id' => 'required|exists:songs,id',
         ]);
 
-        $playlist = Playlist::where('user_id', $request->user()->id)
-            ->findOrFail($id);
+        $playlist = Playlist::where('user_id', $request->user()->id)->find($id);
 
-        $playlist->songs()->syncWithoutDetaching([$request->song_id]);
+        if (!$playlist) {
+            return response()->json([
+                'message' => 'Playlist não encontrada.'
+            ], 404);
+        }
+
+        $playlist->songs()->syncWithoutDetaching([$songId]);
 
         return response()->json([
             'message' => 'Música adicionada à playlist com sucesso!',
-            'data' => $playlist->load('songs')
+            'data' => $playlist->load('songs.album.artist')
         ], 200);
     }
 
-    // Remove uma música da playlist do usuário logado
     public function removeSong(Request $request, int|string $id, int|string $songId)
     {
-        $playlist = Playlist::where('user_id', $request->user()->id)
-            ->findOrFail($id);
+        $playlist = Playlist::where('user_id', $request->user()->id)->find($id);
+
+        if (!$playlist) {
+            return response()->json([
+                'message' => 'Playlist não encontrada.'
+            ], 404);
+        }
 
         $playlist->songs()->detach($songId);
 

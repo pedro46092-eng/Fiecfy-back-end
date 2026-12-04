@@ -10,12 +10,20 @@ class SongResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id'                 => $this->id,
-            'title'              => $this->title,
-            'duration'           => $this->duration,
-            'duration_formatted' => $this->duration_formatted, // Usa o Accessor do Model
-            'audio_url'          => $this->audio_url,
-            'album'              => new AlbumResource($this->whenLoaded('album')),
+            'id' => $this->id,
+            'title' => $this->title,
+            'artist' => $this->artist_name ?? $this->album?->artist?->name ?? 'Artista Desconhecido',
+            'album' => $this->album?->title ?? 'Single',
+            'album_id' => $this->album_id,
+            'genre' => $this->genre,
+            'duration' => $this->duration,
+            'audio_url' => $this->file_path
+                ? asset('storage/' . $this->file_path)
+                : $this->audio_url,
+            'cover_url' => $this->album?->cover_path
+                ? asset('storage/' . $this->album->cover_path)
+                : $this->cover_url,
+            'created_at' => $this->created_at?->toISOString(),
         ];
     }
 }

@@ -16,16 +16,15 @@ class Song extends Model
         'title',
         'duration',
         'audio_url',
+        'cover_url',
     ];
 
     protected $casts = [
         'duration' => 'integer',
     ];
 
-    // Faz o accessor duration_formatted aparecer automaticamente no JSON da API
     protected $appends = ['duration_formatted'];
 
-    // Mutator: limpa espaços e capitaliza respeitando acentos (UTF-8) antes de salvar
     protected function title(): Attribute
     {
         return Attribute::make(
@@ -33,7 +32,6 @@ class Song extends Model
         );
     }
 
-    // Accessor: converte os segundos salvos no banco para o formato "03:35" na saída
     protected function durationFormatted(): Attribute
     {
         return Attribute::make(
@@ -42,11 +40,11 @@ class Song extends Model
                 $minutes = floor($totalSeconds / 60);
                 $seconds = $totalSeconds % 60;
                 return sprintf('%02d:%02d', $minutes, $seconds);
-            }
-        );
-    }
+                }
+            );
+        }
 
-    public function album()
+        public function album()
     {
         return $this->belongsTo(Album::class);
     }

@@ -15,10 +15,10 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // 1. Seu usuário fixo para testes
-        $user = User::create([
+       $user = User::create([
             'name'     => 'Pedro Henrique',
             'email'    => 'adm@fiecfy.com',
-            'password' => Hash::make('adm@271221'),
+            'password' => 'adm@271221', // O cast 'hashed' do User.php já criptografa sozinho!
         ]);
 
         // 2. Seus artistas reais em destaque
