@@ -16,6 +16,7 @@ Route::get('/albuns', [AlbumController::class, 'index']);
 // EXERCÍCIO 05: Rota dinâmica para exibir um álbum por ID
 Route::get('/albuns/{id}', [AlbumController::class, 'show']);
 // Criando a CLASSE
+
 class FaixaMusical 
 {   
     public string $titulo; 
